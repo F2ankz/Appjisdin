@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>พิมพ์ใบส่งของ/ใบกำกับภาษี — ฟอร์มต่อเนื่อง 9x11 นิ้ว</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- แผงตั้งค่า: ไม่ถูกพิมพ์ -->
+<div class="panel" id="panel">
+  <button type="button" class="collapse" id="collapse" title="ย่อ/ขยายแผง">&#9776;</button>
+  <h2>ตั้งค่าการพิมพ์</h2>
+
+  <div class="row">
+    <label for="sample">ข้อมูล</label>
+  </div>
+  <div class="row">
+    <select id="sample" style="width:100%"></select>
+  </div>
+
+  <div class="row">
+    <label>ขยับซ้าย/ขวา</label>
+    <button type="button" data-nudge="x" data-dir="-1">&#9664;</button>
+    <span class="val" id="calx">0.0 มม.</span>
+    <button type="button" data-nudge="x" data-dir="1">&#9654;</button>
+  </div>
+  <div class="row">
+    <label>ขยับบน/ล่าง</label>
+    <button type="button" data-nudge="y" data-dir="-1">&#9650;</button>
+    <span class="val" id="caly">0.0 มม.</span>
+    <button type="button" data-nudge="y" data-dir="1">&#9660;</button>
+  </div>
+  <div class="row">
+    <button type="button" id="reset" style="width:100%">คืนค่าศูนย์</button>
+  </div>
+
+  <div class="row">
+    <label for="guides">แสดงเส้นไกด์</label>
+    <input type="checkbox" id="guides">
+  </div>
+  <div class="row">
+    <label for="printGuides">พิมพ์เส้นไกด์ด้วย</label>
+    <input type="checkbox" id="printGuides">
+  </div>
+  <div class="row">
+    <label for="uniform" title="ไฟล์เดิมแถวที่ 12 เตี้ยกว่าเพื่อน ~1 มม.">แถวรายการสูงเท่ากัน</label>
+    <input type="checkbox" id="uniform">
+  </div>
+
+  <button type="button" class="print-btn" id="print">พิมพ์</button>
+
+  <p class="hint">
+    ลูกศรบนแป้นพิมพ์ = ขยับทีละ 0.5 มม. (กด Shift = 0.1 มม.)<br>
+    ค่าที่ตั้งไว้จะถูกจำไว้ในเครื่องนี้
+  </p>
+</div>
+
+<div id="pages"></div>
+
+<script src="layout.js"></script>
+<script src="thai-baht.js"></script>
+<script src="invoice.js"></script>
+<script src="samples.js"></script>
+<script>
+(function () {
+  var STORE   = 'appjisdin.print.cal.v1';
+  var STEP_MM = 0.5;
+  var FINE_MM = 0.1;
+
+  var pages  = document.getElementById('pages');
+  var select = document.getElementById('sample');
+  var cal    = { x: 0, y: 0 };      // หน่วยมิลลิเมตร
+
+  /* ---- โหลด/บันทึกค่าชดเชย ---- */
+  try {
+    var saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+    if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') cal = saved;
+  } catch (e) { /* localStorage ใช้ไม่ได้ ก็ใช้ค่าศูนย์ */ }
+
+  function applyCal() {
+    var r = document.documentElement.style;
+    r.setProperty('--cal-x', (cal.x / 25.4).toFixed(4) + 'in');
+    r.setProperty('--cal-y', (cal.y / 25.4).toFixed(4) + 'in');
+    document.getElementById('calx').textContent = cal.x.toFixed(1) + ' มม.';
+    document.getElementById('caly').textContent = cal.y.toFixed(1) + ' มม.';
+    try { localStorage.setItem(STORE, JSON.stringify(cal)); } catch (e) {}
+  }
+
+  function nudge(axis, delta) {
+    cal[axis] = Math.round((cal[axis] + delta) * 10) / 10;
+    applyCal();
+  }
+
+  /* ---- เลือกชุดข้อมูล ---- */
+  function draw() {
+    var data = window.INVOICE_DATA || SAMPLES[select.value];
+    if (data) renderInvoice(data, pages);
+  }
+
+  Object.keys(SAMPLES).forEach(function (name) {
+    var o = document.createElement('option');
+    o.value = name;
+    o.textContent = name;
+    select.appendChild(o);
+  });
+  select.addEventListener('change', draw);
+
+  /* ---- ปุ่มต่างๆ ---- */
+  document.getElementById('panel').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-nudge]');
+    if (!b) return;
+    nudge(b.getAttribute('data-nudge'), +b.getAttribute('data-dir') * STEP_MM);
+  });
+
+  document.getElementById('reset').addEventListener('click', function () {
+    cal = { x: 0, y: 0 };
+    applyCal();
+  });
+
+  document.getElementById('guides').addEventListener('change', function () {
+    document.body.classList.toggle('show-guides', this.checked);
+  });
+
+  document.getElementById('printGuides').addEventListener('change', function () {
+    document.body.classList.toggle('print-guides', this.checked);
+  });
+
+  document.getElementById('uniform').addEventListener('change', function () {
+    UNIFORM_ITEM_ROWS = this.checked;
+    draw();
+  });
+
+  document.getElementById('collapse').addEventListener('click', function () {
+    document.getElementById('panel').classList.toggle('collapsed');
+  });
+
+  document.getElementById('print').addEventListener('click', function () { window.print(); });
+
+  document.addEventListener('keydown', function (ev) {
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) return;
+    var step = ev.shiftKey ? FINE_MM : STEP_MM;
+    if      (ev.key === 'ArrowLeft')  nudge('x', -step);
+    else if (ev.key === 'ArrowRight') nudge('x',  step);
+    else if (ev.key === 'ArrowUp')    nudge('y', -step);
+    else if (ev.key === 'ArrowDown')  nudge('y',  step);
+    else return;
+    ev.preventDefault();
+  });
+
+  applyCal();
+  draw();
+})();
+</script>
+</body>
+</html>

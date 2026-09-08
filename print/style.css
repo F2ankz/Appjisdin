@@ -1,0 +1,151 @@
+/*
+ * style.css — CSS สำหรับพิมพ์ทับฟอร์มต่อเนื่อง (pre-printed continuous form)
+ * กระดาษ 9" x 11" ยังไม่ฉีกขอบ
+ *
+ * หลักการ: ไม่มีเส้นกรอบ ไม่มีหัวตาราง เพราะฟอร์มพิมพ์มาแล้ว
+ *          หน้านี้วาง "เฉพาะข้อมูล" ลงพิกัดให้ตรงช่องเท่านั้น
+ */
+
+@page {
+  size: 9in 11in;
+  margin: 0;
+}
+
+:root {
+  /* ค่าชดเชยตำแหน่ง (calibration) หน่วยนิ้ว — ปรับผ่านแผงตั้งค่าบนจอ */
+  --cal-x: 0in;
+  --cal-y: 0in;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #8a8a8a;
+  font-family: Tahoma, "TH SarabunPSK", Arial, sans-serif;
+  color: #000;
+}
+
+/* บนจอ เว้นที่ทางซ้ายไว้ให้แผงตั้งค่า ไม่ให้ทับกระดาษ */
+#pages { padding: 12px 12px 12px 264px; }
+
+/* ---------- หน้ากระดาษ ---------- */
+
+.sheet {
+  position: relative;
+  width: 9in;
+  height: 11in;
+  background: #fff;
+  overflow: hidden;
+  margin: 0 auto 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .45);
+  page-break-after: always;
+  break-after: page;
+}
+.sheet:last-child { page-break-after: auto; break-after: auto; }
+
+/* กริดข้อมูลทั้งชุด ขยับได้ทีเดียวด้วย --cal-x / --cal-y */
+.grid {
+  position: absolute;
+  left: var(--origin-x);
+  top: var(--origin-y);
+  width: var(--grid-w);
+  height: var(--grid-h);
+  transform: translate(var(--cal-x), var(--cal-y));
+}
+
+/* ---------- ช่องข้อมูล ---------- */
+
+.f {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.f.wrap       { white-space: normal; align-items: flex-start; padding-top: .02in; }
+.f.al-left    { justify-content: flex-start; text-align: left; }
+.f.al-center  { justify-content: center;     text-align: center; }
+.f.al-right   { justify-content: flex-end;   text-align: right; }
+.f.bold       { font-weight: 700; }
+
+/* ตัวเลขเงิน ใช้ตัวเลขความกว้างคงที่ หลักจะตรงกันทุกบรรทัด */
+.f.num { font-variant-numeric: tabular-nums; }
+
+/* ---------- แถบรูหนามเตย (แสดงบนจอเท่านั้น ไม่พิมพ์) ---------- */
+
+.tractor {
+  position: absolute;
+  top: 0;
+  width: .5in;
+  height: 100%;
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 .25in, #d9d9d9 .25in .3125in, transparent .3125in .5in);
+  border-right: 1px dashed #c8c8c8;
+}
+.tractor.left  { left: 0; }
+.tractor.right { right: 0; border-right: 0; border-left: 1px dashed #c8c8c8; }
+
+/* ---------- เส้นไกด์สำหรับเทียบตำแหน่ง ---------- */
+
+.guides { position: absolute; inset: 0; pointer-events: none; display: none; }
+body.show-guides .guides { display: block; }
+
+.guides .gline-v,
+.guides .gline-h { position: absolute; background: #9ec7ff; }
+.guides .gline-v { top: 0; width: 1px; height: 100%; }
+.guides .gline-h { left: 0; height: 1px; width: 100%; }
+.guides .glabel {
+  position: absolute;
+  font: 7pt/1 Arial, sans-serif;
+  color: #3b6fb5;
+  background: rgba(255, 255, 255, .75);
+  padding: 0 1px;
+}
+body.show-guides .f { outline: 1px dotted #ff9b9b; }
+
+/* ---------- แผงตั้งค่า (บนจอเท่านั้น) ---------- */
+
+.panel {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: 50;
+  width: 224px;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid #b9b9b9;
+  border-radius: 6px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, .3);
+  font: 12px/1.5 Tahoma, Arial, sans-serif;
+}
+.panel h2 { margin: 0 0 6px; font-size: 12px; }
+.panel .row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.panel label { flex: 1; }
+.panel button {
+  font: 12px/1 Tahoma, Arial, sans-serif;
+  padding: 4px 7px;
+  cursor: pointer;
+}
+.panel .val { min-width: 62px; text-align: right; font-variant-numeric: tabular-nums; }
+.panel .hint { margin-top: 8px; color: #666; font-size: 11px; line-height: 1.45; }
+.panel .print-btn { width: 100%; margin-top: 8px; padding: 6px; font-weight: 700; }
+.panel .collapse {
+  position: absolute; top: 6px; right: 8px;
+  border: 0; background: none; font-size: 15px; line-height: 1; padding: 2px 4px;
+}
+.panel.collapsed { width: auto; padding: 6px 30px 6px 10px; }
+.panel.collapsed > *:not(h2):not(.collapse) { display: none; }
+.panel.collapsed h2 { margin: 0; }
+
+@media print {
+  html, body { background: #fff; }
+  #pages { padding: 0; }
+  .sheet { margin: 0; box-shadow: none; }
+  .panel, .tractor { display: none !important; }
+  /* เส้นไกด์จะพิมพ์ออกมาด้วยก็ต่อเมื่อเปิดโหมด "พิมพ์เส้นไกด์" ไว้ */
+  body:not(.print-guides) .guides { display: none !important; }
+  body:not(.print-guides) .f { outline: 0 !important; }
+}
